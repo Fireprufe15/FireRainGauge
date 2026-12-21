@@ -366,6 +366,43 @@ void sendZigbeeReport() {
                 batDeciV);
 }
 
+void resetRainCounter() {
+  drainPendingTips();
+  rtcData.totalTips = 0;
+  if (prefs.begin(NVS_NAMESPACE, false)) {
+    prefs.putUInt(NVS_KEY_TIPS, 0);
+    prefs.end();
+  }
+  rtcData.lastSavedTips = 0;
+  lastRainActivityMs = millis();
+  Serial.println("Rain counter reset to 0 (NVS updated, Zigbee pairing kept).");
+  if (Zigbee.connected()) {
+    sendZigbeeReport();
+  }
+}
+
+void checkSerialCommands() {
+  static char cmdBuf[24];
+  static size_t cmdLen = 0;
+
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\r' || c == '\n') {
+      if (cmdLen > 0) {
+        cmdBuf[cmdLen] = '\0';
+        if (strcasecmp(cmdBuf, "reset") == 0) {
+          resetRainCounter();
+        } else {
+          Serial.printf("Unknown command '%s'. Type 'reset' to zero cumulative rain.\n", cmdBuf);
+        }
+        cmdLen = 0;
+      }
+    } else if (c != ' ' && c != '\t' && cmdLen < sizeof(cmdBuf) - 1) {
+      cmdBuf[cmdLen++] = c;
+    }
+  }
+}
+
 // ============================================================================
 // Setup & Main Loop
 // ============================================================================
@@ -426,7 +463,7 @@ void setup() {
     rtcData.sleepPinLevel = rtcData.normalRestLevel;
     rainActive = false;
     lastRainActivityMs = millis();
-    Serial.println("Wake: Fresh boot / reset.");
+    Serial.println("Wake: Fresh boot / reset. Type 'reset' in Serial Monitor to zero cumulative rain.");
   }
 
   // Attach tip ISR BEFORE starting Zigbee so tips during rejoin are never missed
@@ -470,6 +507,7 @@ void setup() {
   while (!Zigbee.connected()) {
     esp_task_wdt_reset();
     checkFactoryResetButton();
+    checkSerialCommands();
     if ((uint32_t)(millis() - joinStartMs) >= joinTimeoutMs) {
       Serial.println("\nWARN: Zigbee connect timeout; sleeping until next wake.");
       enterDeepSleep(HEARTBEAT_SLEEP_US);
@@ -493,6 +531,10 @@ void setup() {
 
   sendZigbeeReport();
 
+  if (isFreshBoot) {
+    lastRainActivityMs = millis();  // Full post-connect bench window for Serial commands
+  }
+
   if (!rainActive && !isFreshBoot) {
     delay(ZIGBEE_TX_FLUSH_DELAY_MS);
     uint32_t lateTips = drainPendingTips();
@@ -512,6 +554,7 @@ void setup() {
 void loop() {
   esp_task_wdt_reset();
   checkFactoryResetButton();
+  checkSerialCommands();
 
   uint32_t now = millis();
   uint32_t newTips = drainPendingTips();

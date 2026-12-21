@@ -10,6 +10,10 @@ from zigpy.zcl.clusters.general import AnalogInput
 
 (
     QuirkBuilder("FireRainGauge", "ESP32C6-RainGauge")
+    .prevent_default_entity_creation(
+        endpoint_id=1,
+        cluster_id=AnalogInput.cluster_id,
+    )
     .sensor(
         attribute_name="present_value",
         cluster_id=AnalogInput.cluster_id,

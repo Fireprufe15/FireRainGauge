@@ -52,4 +52,5 @@ Because `Cumulative Rain` uses `state_class: total_increasing`, you can derive r
 - **Battery calibration:** Measure the LiPo voltage with a multimeter and compare against the reported value. Adjust `BATTERY_DIVIDER_RATIO` in [raingauge1/raingauge1.ino](raingauge1/raingauge1.ino) if off by more than `50 mV`.
 - **Switch wired to 3.3V:** If the cold-boot Serial diagnostic reports `CLOSED to 3.3V`, change `REED_WIRED_TO_GND` to `false` and re-flash.
 - **Reporting cadence:** Wakes immediately on tip, reports every `15 s` during active rain (only if new tips arrived), sleeps `45 s` after the last tip, and sends a `4 h` dry-weather heartbeat to stay *Available* in ZHA (default unavailable timeout is `6 h`).
+- **Reset cumulative rain:** Open Serial Monitor (`115200`), wake/reset the board, and send `reset` to zero `totalTips` in NVS and push `0.0 mm` to ZHA while keeping Zigbee pairing intact.
 - **Low-battery cutoff:** If battery reads between `0.5 V` and `3.20 V`, the firmware skips the radio and sleeps `24 h` to protect the LiPo cell.
